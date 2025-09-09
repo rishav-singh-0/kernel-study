@@ -1,0 +1,10 @@
+
+# Kernel Build Objects
+**/*.o
+**/Module.symvers
+**/modules.order
+**/*.mod.o
+**/*.ko
+**/*.cmd
+**/*.mod
+**/*.mod.c
