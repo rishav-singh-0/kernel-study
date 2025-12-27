@@ -7,30 +7,51 @@
 
 static ssize_t my_read(struct file *file, char __user *buf, size_t length, loff_t *offset){
     char data[] = "Hello from Kernel!\n";
-    if (copy_to_user(buf, data + *offset, length)){
+    ssize_t data_len = strlen(data);
+    ssize_t to_read;
+
+    if (*offset >= data_len) {
+        return 0;
+    }
+
+    to_read = data_len - *offset;
+    if (to_read > length) {
+        to_read = length;
+    }
+
+    if (copy_to_user(buf, data + *offset, to_read)) {
         return -EFAULT;
     }
-    *offset = length;
-    return length;
+
+    *offset += to_read;
+    return to_read;
 }
 
 static ssize_t my_write(struct file *file, const char __user *buf, size_t length, loff_t *offset){
     char data[128];
-    if (copy_from_user(data, buf, length)){
+    size_t to_write;
+
+    if (length < (sizeof(data) -1) ) {
+        to_write = length;
+    } else {
+        to_write = sizeof(data) - 1;
+    }
+
+    if (copy_from_user(data, buf, to_write)){
         return -EFAULT;
     }
-    data[length] = '\0';
+    data[to_write] = '\0';
     pr_info("Data from user: %s", data);
-    return length;
+    return to_write;
 }
 
 static int my_open(struct inode *inode, struct file *file){
-    pr_info("Device opened!");
+    pr_info("Device opened!\n");
     return 0;
 }
 
 static int my_close(struct inode *inode, struct file *file){
-    pr_info("Device closed!");
+    pr_info("Device closed!\n");
     return 0;
 }
 
@@ -42,14 +63,15 @@ static struct file_operations my_fops = {
     .release = my_close,
 };
 
+static struct cdev my_cdev;
+static dev_t dev_num;
+
 static int __init my_init(void){
     int ret = 0;
-    dev_t dev_num;
-    struct cdev my_cdev;
 
     ret = alloc_chrdev_region(&dev_num, 0, 1, "my_device");
     if(ret < 0){
-        pr_err("Failed to allocate major number");
+        pr_err("Failed to allocate major number\n");
         return ret;
     }
     pr_info("Device registered with major %d, minor %d\n", MAJOR(dev_num), MINOR(dev_num));
@@ -58,7 +80,7 @@ static int __init my_init(void){
     my_cdev.owner = THIS_MODULE;
     ret = cdev_add(&my_cdev, dev_num, 1);
     if (ret < 0){
-        pr_err("Failed to add character device");
+        pr_err("Failed to add character device\n");
         unregister_chrdev_region(dev_num, 1);
         return ret;
     }
@@ -66,6 +88,8 @@ static int __init my_init(void){
 }
 
 static void __exit my_cleanup(void){
+    cdev_del(&my_cdev);
+    unregister_chrdev_region(dev_num, 1);
     pr_info("Bye! Exit Called\n");
 }
 
