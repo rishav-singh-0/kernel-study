@@ -8,3 +8,11 @@
 **/*.cmd
 **/*.mod
 **/*.mod.c
+
+# Editor
+.zed/
+.vscode/
+
+# Cland
+compile_commands.json
+.clangd
